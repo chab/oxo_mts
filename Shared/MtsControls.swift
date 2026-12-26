@@ -287,7 +287,7 @@ struct MtsMiniKnob: View {
     @State private var dragOffset: Double = 0
     @State private var wheelRemainder: Double = 0
 
-    private static let fullRangeTravel: CGFloat = 140
+    private static let fullRangeTravel: CGFloat = 260
 
     private var normalized: Double {
         Double(value - range.lowerBound) / Double(max(range.count - 1, 1))
@@ -324,11 +324,13 @@ struct MtsMiniKnob: View {
                         }
                         guard let start = dragStartValue else { return }
                         let shiftHeld = NSEvent.modifierFlags.contains(.shift)
-                        let precision: CGFloat = shiftHeld ? 5.0 : 1.0
+                        let span = range.count - 1
+                        let shiftFactor: CGFloat = span >= 50 ? 8.0 : (span >= 10 ? 5.0 : 3.0)
+                        let precision: CGFloat = shiftHeld ? shiftFactor : 1.0
                         let h = gesture.translation.height
                         let travel = -(h - dragLastHeight) / (Self.fullRangeTravel * precision)
                         dragLastHeight = h
-                        dragOffset += travel * Double(range.count - 1)
+                        dragOffset += travel * Double(span)
                         let next = (start + Int(dragOffset.rounded())).clamped(to: range)
                         if next != value {
                             value = next
@@ -352,16 +354,29 @@ struct MtsMiniKnob: View {
             )
             .onMtsMouseWheel { event in
                 let shiftHeld = NSEvent.modifierFlags.contains(.shift)
-                let slowFactor: Double = shiftHeld ? 5.0 : 1.5
                 let span = Double(max(range.count - 1, 1))
-                let delta = Double(event.scrollingDeltaY)
-                let rawDelta: Double
-                if range.count <= 25 {
-                    // Discrete small ranges (Octave -2..+2, Coarse -12..+12): responsive per notch.
-                    rawDelta = (delta / (shiftHeld ? 18.0 : 6.0)) + wheelRemainder
-                } else {
-                    rawDelta = (delta * span / Double(Self.fullRangeTravel * 2.5) / slowFactor) + wheelRemainder
-                }
+                // Cap per-event delta on notched wheels so macOS scroll acceleration
+                // cannot blast a knob straight to min/max in a single flick.
+                let rawY = Double(event.scrollingDeltaY)
+                let delta = event.hasPreciseScrollingDeltas
+                    ? rawY
+                    : rawY.clamped(to: -24.0...24.0)
+                let pointsPerStep: Double = {
+                    if span <= 8 {
+                        // Octave (-2..+2)
+                        return shiftHeld ? 180.0 : 52.0
+                    } else if span <= 30 {
+                        // Coarse (-12..+12)
+                        return shiftHeld ? 110.0 : 28.0
+                    } else if span <= 250 {
+                        // Fine (-100..+100)
+                        return shiftHeld ? 70.0 : 14.0
+                    } else {
+                        // Master Tune (415.0..465.0 Hz in 0.1 Hz steps)
+                        return shiftHeld ? 50.0 : 10.0
+                    }
+                }()
+                let rawDelta = (delta / pointsPerStep) + wheelRemainder
                 let whole = Int(rawDelta.rounded(.towardZero))
                 wheelRemainder = rawDelta - Double(whole)
                 guard whole != 0 else { return true }

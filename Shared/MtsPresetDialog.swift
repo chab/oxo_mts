@@ -194,13 +194,12 @@ struct MtsPresetDialogHost: View {
                             guard !locked else { return }
                             store.selectPresetDialogBank(bank.id)
                         }
-                        .overlay {
-                            if !bank.readOnly {
-                                MtsRightClickOverlay { _ in
-                                    NSWorkspace.shared.activateFileViewerSelecting([bank.directoryURL])
-                                }
-                            }
-                        }
+                        .mtsLibraryContextMenu(
+                            enabled: !locked,
+                            revealURL: bank.readOnly ? nil : bank.directoryURL,
+                            deleteTitle: "Delete bank…",
+                            onDelete: bank.deletable ? { store.requestDeleteBank(bank) } : nil
+                        )
                     }
                 }
                 .padding(.vertical, 3)
@@ -298,10 +297,62 @@ struct MtsPresetDialogHost: View {
                 store.loadPreset(from: slot, in: bank, closeAfter: isDouble)
             }
         }
-        .overlay {
-            if !slot.isEmpty, let bank, !bank.readOnly {
-                MtsRightClickOverlay { _ in
-                    store.deletePresetSlot(slot.id)
+        .mtsLibraryContextMenu(
+            enabled: !isSave,
+            revealURL: (bank?.readOnly == false && !slot.isEmpty) ? slot.fileURL : nil,
+            deleteTitle: "Delete",
+            onDelete: (bank?.readOnly == false && !slot.isEmpty) ? { store.deletePresetSlot(slot.id) } : nil
+        )
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func mtsLibraryContextMenu(
+        enabled: Bool,
+        revealURL: URL?,
+        deleteTitle: String,
+        onDelete: (() -> Void)?
+    ) -> some View {
+        if enabled, revealURL != nil || onDelete != nil {
+            contextMenu {
+                if let url = revealURL {
+                    Button("Show in Finder") {
+                        let fm = FileManager.default
+                        if !fm.fileExists(atPath: url.path) {
+                            try? fm.createDirectory(at: url, withIntermediateDirectories: true)
+                        }
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    }
+                }
+                if let onDelete {
+                    if revealURL != nil { Divider() }
+                    Button(deleteTitle) { onDelete() }
+                }
+            }
+        } else {
+            self
+        }
+    }
+}
+
+struct MtsDeleteBankDialog: View {
+    @Bindable var store: MtsStore
+    let request: MtsDeleteBankRequest
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.6).onTapGesture { store.deleteBankDialog = nil }
+            MtsModalPanel(width: 320) {
+                MtsModalHeader(title: "Delete Bank") { store.deleteBankDialog = nil }
+                Text("Move bank \"\(request.bank.name)\" (\(request.bank.count) preset\(request.bank.count == 1 ? "" : "s")) to the Trash?")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(MtsTheme.dialogText)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    Spacer()
+                    MtsModalButton(title: "Cancel") { store.deleteBankDialog = nil }
+                    MtsModalButton(title: "Delete", accent: true) { store.confirmDeleteBank() }
                 }
             }
         }

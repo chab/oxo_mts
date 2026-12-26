@@ -149,6 +149,10 @@ struct MtsPresetBank: Identifiable, Equatable {
     let directoryURL: URL
     let readOnly: Bool
     var count: Int
+
+    var deletable: Bool {
+        !readOnly && name.caseInsensitiveCompare("User") != .orderedSame
+    }
 }
 
 struct MtsPresetSlot: Identifiable, Equatable {
@@ -329,14 +333,11 @@ enum MtsPresetLibrary {
     }
 
     @discardableResult
-    static func deleteEmptyFolder(_ bank: MtsPresetBank) -> Bool {
-        guard !bank.readOnly else { return false }
-        let contents = (try? FileManager.default.contentsOfDirectory(
-            at: bank.directoryURL,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        )) ?? []
-        guard contents.isEmpty else { return false }
+    static func deleteBank(_ bank: MtsPresetBank) -> Bool {
+        guard bank.deletable else { return false }
+        if (try? FileManager.default.trashItem(at: bank.directoryURL, resultingItemURL: nil)) != nil {
+            return true
+        }
         return (try? FileManager.default.removeItem(at: bank.directoryURL)) != nil
     }
 }
@@ -358,6 +359,11 @@ struct MtsPresetDialogRequest: Identifiable {
 struct MtsNewFolderRequest: Identifiable {
     let id = UUID()
     var name: String = ""
+}
+
+struct MtsDeleteBankRequest: Identifiable {
+    let id = UUID()
+    let bank: MtsPresetBank
 }
 
 struct MtsStatusDialogRequest: Identifiable {
@@ -394,6 +400,7 @@ final class MtsStore {
     var sceneEditor: MtsSceneEditorRequest?
     var presetDialog: MtsPresetDialogRequest?
     var newFolderDialog: MtsNewFolderRequest?
+    var deleteBankDialog: MtsDeleteBankRequest?
     var statusDialog: MtsStatusDialogRequest?
 
     // Scene drag state
@@ -919,7 +926,7 @@ final class MtsStore {
     func retryMasterRegister() {
         guard let hooks, let fn = hooks.retryMasterRegister else { return }
         masterStatus = Int(fn(hooks.context))
-        showNotice(masterStatus == 1 ? "Connected as MTS-ESP Master" : "Still unable to register as Master")
+        showNotice(masterStatus == 1 ? "MTS-ESP Master active" : "Still unable to register as Master")
     }
 
     func reinitMasterRegister() {
@@ -1051,6 +1058,25 @@ final class MtsStore {
                 currentPresetSlot = nil
             }
             refreshPresetDialog()
+        }
+    }
+
+    func requestDeleteBank(_ bank: MtsPresetBank) {
+        guard bank.deletable else { return }
+        deleteBankDialog = MtsDeleteBankRequest(bank: bank)
+    }
+
+    func confirmDeleteBank() {
+        guard let req = deleteBankDialog else { return }
+        deleteBankDialog = nil
+        if MtsPresetLibrary.deleteBank(req.bank) {
+            if currentPresetBankID == req.bank.id {
+                currentPresetBankID = ""
+                currentPresetSlot = nil
+            }
+            refreshPresetDialog()
+        } else {
+            presetDialogNotice = "Could not delete bank"
         }
     }
 

@@ -35,16 +35,15 @@ enum MtsL {
         static let logoMark = MtsRect(x: 10, y: 14, w: 54, h: 15)
         static let modelBadge = MtsRect(x: 68, y: 13, w: 42, h: 18)
 
-        static let lastChanged = MtsRect(x: 118, y: 7, w: 124, h: 30)
+        static let lastChanged = MtsRect(x: 116, y: 7, w: 106, h: 30)
 
-        static let presetPrev = MtsRect(x: 246, y: 10, w: 22, h: 24)
-        static let presetName = MtsRect(x: 270, y: 10, w: 148, h: 24)
-        static let presetNext = MtsRect(x: 420, y: 10, w: 22, h: 24)
-        static let save = MtsRect(x: 447, y: 10, w: 54, h: 24)
+        static let presetBlock = MtsRect(x: 226, y: 10, w: 212, h: 24)
+        static let presetArrowWidth: CGFloat = 24
+        static let save = MtsRect(x: 444, y: 10, w: 60, h: 24)
 
-        static let masterTune = MtsRect(x: 506, y: 4, w: 52, h: 36)
-        static let bypass = MtsRect(x: 562, y: 10, w: 54, h: 24)
-        static let mtsStatus = MtsRect(x: 621, y: 10, w: 70, h: 24)
+        static let masterTune = MtsRect(x: 508, y: 4, w: 48, h: 36)
+        static let bypass = MtsRect(x: 560, y: 10, w: 54, h: 24)
+        static let mtsStatus = MtsRect(x: 619, y: 10, w: 72, h: 24)
 
         static let undo = MtsRect(x: 696, y: 10, w: 22, h: 24)
         static let redo = MtsRect(x: 720, y: 10, w: 22, h: 24)

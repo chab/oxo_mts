@@ -43,7 +43,7 @@ cross-plugin `libMTS` IPC).
   - macOS SwiftUI view: `OxoMtsEditorView.{h,mm}`, `editor/OxoMtsVst3Bridge.h`,
     `editor/OxoMtsVst3EditorBridge.swift`
 - `Shared/` — macOS SwiftUI UI (`780x310` aspect-locked canvas):
-  - Row order: `FINE`, `COARSE`, `OCTAVE` (`MtsMiniKnob`), `PLAY` (4 icons)
+  - Row order: `OCTAVE`, `COARSE`, `FINE` (`MtsMiniKnob`), `PLAY` (4 icons)
   - Rotate `<` / `>` scale buttons, live MIDI key highlight
   - 8 Scene chips: click=quantized launch, double-click=rename + reset knobs
     dialog, drag=swap, Option+drag=copy, right-click=Copy/Paste (pasteboard

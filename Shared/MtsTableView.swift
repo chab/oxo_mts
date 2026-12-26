@@ -57,8 +57,8 @@ struct MtsTableView: View {
                     .offset(x: L.labelWidth + CGFloat(pc) * L.colWidth, y: 0)
             }
 
-            // Row labels (order: Fine, Coarse, Octave, Play)
-            rowLabel(title: "FINE", subtitle: "-100..+100")
+            // Row labels (order: Octave, Coarse, Fine, Play)
+            rowLabel(title: "OCTAVE", subtitle: "-2..+2")
                 .frame(width: L.labelWidth, height: L.knobRowHeight)
                 .offset(x: 0, y: L.headerHeight)
 
@@ -66,7 +66,7 @@ struct MtsTableView: View {
                 .frame(width: L.labelWidth, height: L.knobRowHeight)
                 .offset(x: 0, y: L.headerHeight + L.knobRowHeight)
 
-            rowLabel(title: "OCTAVE", subtitle: "-2..+2")
+            rowLabel(title: "FINE", subtitle: "-100..+100")
                 .frame(width: L.labelWidth, height: L.knobRowHeight)
                 .offset(x: 0, y: L.headerHeight + L.knobRowHeight * 2)
 
@@ -80,18 +80,18 @@ struct MtsTableView: View {
                 let dimmed = tuning.play != .yes
                 let colX = L.labelWidth + CGFloat(pc) * L.colWidth
 
-                // Row 1: FINE
+                // Row 1: OCTAVE
                 knobCell(
                     value: Binding(
-                        get: { store.activeScene.notes[pc].fine },
-                        set: { store.setNoteFine(pc, $0) }
+                        get: { store.activeScene.notes[pc].octave },
+                        set: { store.setNoteOctave(pc, $0) }
                     ),
-                    range: -100...100,
+                    range: -2...2,
                     dimmed: dimmed,
-                    valueLabel: formatKnobValue(tuning.fine),
+                    valueLabel: formatKnobValue(tuning.octave),
                     onHover: {
-                        store.showReadout("\(MtsStore.noteNames[pc]) FINE",
-                                          MtsStore.formatSigned(tuning.fine, unit: "ct"))
+                        store.showReadout("\(MtsStore.noteNames[pc]) OCTAVE",
+                                          MtsStore.formatSigned(tuning.octave, unit: "oct"))
                     }
                 )
                 .frame(width: L.colWidth, height: L.knobRowHeight)
@@ -114,18 +114,18 @@ struct MtsTableView: View {
                 .frame(width: L.colWidth, height: L.knobRowHeight)
                 .offset(x: colX, y: L.headerHeight + L.knobRowHeight)
 
-                // Row 3: OCTAVE
+                // Row 3: FINE
                 knobCell(
                     value: Binding(
-                        get: { store.activeScene.notes[pc].octave },
-                        set: { store.setNoteOctave(pc, $0) }
+                        get: { store.activeScene.notes[pc].fine },
+                        set: { store.setNoteFine(pc, $0) }
                     ),
-                    range: -2...2,
+                    range: -100...100,
                     dimmed: dimmed,
-                    valueLabel: formatKnobValue(tuning.octave),
+                    valueLabel: formatKnobValue(tuning.fine),
                     onHover: {
-                        store.showReadout("\(MtsStore.noteNames[pc]) OCTAVE",
-                                          MtsStore.formatSigned(tuning.octave, unit: "oct"))
+                        store.showReadout("\(MtsStore.noteNames[pc]) FINE",
+                                          MtsStore.formatSigned(tuning.fine, unit: "ct"))
                     }
                 )
                 .frame(width: L.colWidth, height: L.knobRowHeight)
