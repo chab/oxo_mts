@@ -281,10 +281,16 @@ struct MtsMiniKnob: View {
     var onInteractionBegan: (() -> Void)? = nil
     var onValueChanged: ((Int) -> Void)? = nil
     var onHoverReadout: (() -> Void)? = nil
+    var onOptionDragStart: (() -> Void)? = nil
+    var onOptionDragDelta: ((Int) -> Void)? = nil
+    var onOptionWheelDelta: ((Int) -> Void)? = nil
+    var onOptionDoubleTap: (() -> Void)? = nil
 
     @State private var dragStartValue: Int?
     @State private var dragLastHeight: CGFloat = 0
     @State private var dragOffset: Double = 0
+    @State private var dragOptionActive = false
+    @State private var dragLastEmittedDelta = 0
     @State private var wheelRemainder: Double = 0
 
     private static let fullRangeTravel: CGFloat = 260
@@ -319,30 +325,54 @@ struct MtsMiniKnob: View {
                             dragStartValue = value
                             dragLastHeight = 0
                             dragOffset = 0
+                            dragLastEmittedDelta = 0
+                            dragOptionActive = NSEvent.modifierFlags.contains(.option) && onOptionDragDelta != nil
                             onInteractionBegan?()
-                            onHoverReadout?()
+                            if dragOptionActive {
+                                onOptionDragStart?()
+                            } else {
+                                onHoverReadout?()
+                            }
                         }
                         guard let start = dragStartValue else { return }
                         let shiftHeld = NSEvent.modifierFlags.contains(.shift)
                         let span = range.count - 1
+                        let baseTravel: CGFloat = span <= 8 ? 110 : Self.fullRangeTravel
                         let shiftFactor: CGFloat = span >= 50 ? 8.0 : (span >= 10 ? 5.0 : 3.0)
                         let precision: CGFloat = shiftHeld ? shiftFactor : 1.0
                         let h = gesture.translation.height
-                        let travel = -(h - dragLastHeight) / (Self.fullRangeTravel * precision)
+                        let travel = -(h - dragLastHeight) / (baseTravel * precision)
                         dragLastHeight = h
                         dragOffset += travel * Double(span)
-                        let next = (start + Int(dragOffset.rounded())).clamped(to: range)
-                        if next != value {
-                            value = next
-                            onValueChanged?(next)
+                        let totalDelta = Int(dragOffset.rounded()).clamped(to: (-span)...span)
+                        if dragOptionActive, let onOptionDragDelta {
+                            if totalDelta != dragLastEmittedDelta {
+                                dragLastEmittedDelta = totalDelta
+                                onOptionDragDelta(totalDelta)
+                            }
+                        } else {
+                            let next = (start + totalDelta).clamped(to: range)
+                            if next != value {
+                                value = next
+                                onValueChanged?(next)
+                            }
                         }
                     }
-                    .onEnded { _ in dragStartValue = nil }
+                    .onEnded { _ in
+                        dragStartValue = nil
+                        dragOptionActive = false
+                    }
             )
             .simultaneousGesture(
                 TapGesture(count: 2)
                     .onEnded {
                         dragStartValue = nil
+                        dragOptionActive = false
+                        if NSEvent.modifierFlags.contains(.option), let onOptionDoubleTap {
+                            onInteractionBegan?()
+                            onOptionDoubleTap()
+                            return
+                        }
                         if value != defaultValue {
                             onInteractionBegan?()
                             value = defaultValue
@@ -354,6 +384,7 @@ struct MtsMiniKnob: View {
             )
             .onMtsMouseWheel { event in
                 let shiftHeld = NSEvent.modifierFlags.contains(.shift)
+                let optionHeld = NSEvent.modifierFlags.contains(.option)
                 let span = Double(max(range.count - 1, 1))
                 // Cap per-event delta on notched wheels so macOS scroll acceleration
                 // cannot blast a knob straight to min/max in a single flick.
@@ -381,6 +412,10 @@ struct MtsMiniKnob: View {
                 wheelRemainder = rawDelta - Double(whole)
                 guard whole != 0 else { return true }
                 onInteractionBegan?()
+                if optionHeld, let onOptionWheelDelta {
+                    onOptionWheelDelta(whole)
+                    return true
+                }
                 let next = (value + whole).clamped(to: range)
                 if next != value {
                     value = next

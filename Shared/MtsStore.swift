@@ -475,6 +475,7 @@ final class MtsStore {
     @ObservationIgnored private var lastChangedClearWork: DispatchWorkItem?
     @ObservationIgnored private var noticeClearWork: DispatchWorkItem?
     @ObservationIgnored private var isApplyingFromEngine = false
+    @ObservationIgnored private var optionDragStartValues: [Int] = []
 
     let wheelGate = MtsWheelGate()
 
@@ -669,6 +670,114 @@ final class MtsStore {
         hooks?.setNoteOctave?(hooks?.context, Int32(pc), Int32(clamped))
         syncGenerationAfterDirectEdit()
         showReadout("\(Self.noteNames[pc]) OCTAVE", Self.formatSigned(clamped, unit: "oct"))
+    }
+
+    enum MtsKnobRow {
+        case octave
+        case coarse
+        case fine
+
+        var range: ClosedRange<Int> {
+            switch self {
+            case .octave: return -2...2
+            case .coarse: return -12...12
+            case .fine: return -100...100
+            }
+        }
+
+        var label: String {
+            switch self {
+            case .octave: return "ALL OCTAVE"
+            case .coarse: return "ALL COARSE"
+            case .fine: return "ALL FINE"
+            }
+        }
+
+        var unit: String {
+            switch self {
+            case .octave: return "oct"
+            case .coarse: return "st"
+            case .fine: return "ct"
+            }
+        }
+    }
+
+    func beginOptionRowDrag(_ row: MtsKnobRow) {
+        let notes = activeScene.notes
+        optionDragStartValues = notes.map { n in
+            switch row {
+            case .octave: return n.octave
+            case .coarse: return n.coarse
+            case .fine: return n.fine
+            }
+        }
+        showReadout(row.label, "±0 \(row.unit)")
+    }
+
+    func applyOptionRowDragDelta(_ row: MtsKnobRow, delta: Int) {
+        guard optionDragStartValues.count == 12 else { return }
+        let idx = preset.activeScene.clamped(to: 0...7)
+        let r = row.range
+        for pc in 0..<12 {
+            let v = (optionDragStartValues[pc] + delta).clamped(to: r)
+            switch row {
+            case .octave: preset.scenes[idx].notes[pc].octave = v
+            case .coarse: preset.scenes[idx].notes[pc].coarse = v
+            case .fine: preset.scenes[idx].notes[pc].fine = v
+            }
+        }
+        pushFullPresetToEngine()
+        showReadout(row.label, Self.formatSigned(delta, unit: row.unit))
+    }
+
+    func applyOptionRowWheelDelta(_ row: MtsKnobRow, delta: Int) {
+        let idx = preset.activeScene.clamped(to: 0...7)
+        let r = row.range
+        for pc in 0..<12 {
+            switch row {
+            case .octave:
+                preset.scenes[idx].notes[pc].octave = (preset.scenes[idx].notes[pc].octave + delta).clamped(to: r)
+            case .coarse:
+                preset.scenes[idx].notes[pc].coarse = (preset.scenes[idx].notes[pc].coarse + delta).clamped(to: r)
+            case .fine:
+                preset.scenes[idx].notes[pc].fine = (preset.scenes[idx].notes[pc].fine + delta).clamped(to: r)
+            }
+        }
+        pushFullPresetToEngine()
+        showReadout(row.label, Self.formatSigned(delta, unit: row.unit))
+    }
+
+    func resetRow(_ row: MtsKnobRow) {
+        let idx = preset.activeScene.clamped(to: 0...7)
+        for pc in 0..<12 {
+            switch row {
+            case .octave: preset.scenes[idx].notes[pc].octave = 0
+            case .coarse: preset.scenes[idx].notes[pc].coarse = 0
+            case .fine: preset.scenes[idx].notes[pc].fine = 0
+            }
+        }
+        pushFullPresetToEngine()
+        showReadout(row.label, "Reset 0")
+    }
+
+    func setAllNotesPlay(_ mode: MtsPlayMode) {
+        beginUndoableEdit()
+        let idx = preset.activeScene.clamped(to: 0...7)
+        for pc in 0..<12 {
+            preset.scenes[idx].notes[pc].play = mode
+        }
+        pushFullPresetToEngine()
+        showReadout("ALL PLAY", mode.label)
+    }
+
+    func setAllNotesSlide(_ slide: Bool) {
+        beginUndoableEdit()
+        let idx = preset.activeScene.clamped(to: 0...7)
+        for pc in 0..<12 {
+            preset.scenes[idx].notes[pc].slide = slide
+        }
+        pushFullPresetToEngine()
+        showReadout("ALL SLIDE", slide ? "On" : "Off")
     }
 
     func setNotePlay(_ pc: Int, _ mode: MtsPlayMode) {

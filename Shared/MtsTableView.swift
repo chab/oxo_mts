@@ -95,6 +95,7 @@ struct MtsTableView: View {
                         get: { store.activeScene.notes[pc].octave },
                         set: { store.setNoteOctave(pc, $0) }
                     ),
+                    row: .octave,
                     range: -2...2,
                     dimmed: dimmed,
                     valueLabel: formatKnobValue(tuning.octave),
@@ -112,6 +113,7 @@ struct MtsTableView: View {
                         get: { store.activeScene.notes[pc].coarse },
                         set: { store.setNoteCoarse(pc, $0) }
                     ),
+                    row: .coarse,
                     range: -12...12,
                     dimmed: dimmed,
                     valueLabel: formatKnobValue(tuning.coarse),
@@ -129,6 +131,7 @@ struct MtsTableView: View {
                         get: { store.activeScene.notes[pc].fine },
                         set: { store.setNoteFine(pc, $0) }
                     ),
+                    row: .fine,
                     range: -100...100,
                     dimmed: dimmed,
                     valueLabel: formatKnobValue(tuning.fine),
@@ -261,6 +264,7 @@ struct MtsTableView: View {
     }
 
     private func knobCell(value: Binding<Int>,
+                          row: MtsStore.MtsKnobRow,
                           range: ClosedRange<Int>,
                           dimmed: Bool,
                           valueLabel: String,
@@ -273,7 +277,11 @@ struct MtsTableView: View {
                 defaultValue: 0,
                 dimmed: dimmed,
                 onInteractionBegan: { store.beginUndoableEdit() },
-                onHoverReadout: onHover
+                onHoverReadout: onHover,
+                onOptionDragStart: { store.beginOptionRowDrag(row) },
+                onOptionDragDelta: { store.applyOptionRowDragDelta(row, delta: $0) },
+                onOptionWheelDelta: { store.applyOptionRowWheelDelta(row, delta: $0) },
+                onOptionDoubleTap: { store.resetRow(row) }
             )
             .frame(width: L.miniKnobSize, height: L.miniKnobSize)
 
@@ -309,8 +317,14 @@ struct MtsTableView: View {
         }()
         return ZStack {
             Button {
-                let backwards = NSEvent.modifierFlags.contains(.shift)
-                store.setNotePlay(pc, backwards ? mode.previous : mode.next)
+                let mods = NSEvent.modifierFlags
+                let backwards = mods.contains(.shift)
+                let nextMode = backwards ? mode.previous : mode.next
+                if mods.contains(.option) {
+                    store.setAllNotesPlay(nextMode)
+                } else {
+                    store.setNotePlay(pc, nextMode)
+                }
             } label: {
                 Image(systemName: mode.symbolName)
                     .font(.system(size: 10, weight: .bold))
@@ -340,18 +354,29 @@ struct MtsTableView: View {
 
     private func openPlayMenu(pc: Int, current: MtsPlayMode) {
         let anchor = L.playCellRect(pc).cgRect
+        let apply: (MtsPlayMode) -> Void = { mode in
+            if NSEvent.modifierFlags.contains(.option) {
+                store.setAllNotesPlay(mode)
+            } else {
+                store.setNotePlay(pc, mode)
+            }
+        }
         let items: [MtsDropdownItem] = [
-            MtsDropdownItem(label: "Play (Yes)", active: current == .yes) { store.setNotePlay(pc, .yes) },
-            MtsDropdownItem(label: "Mute (No)", active: current == .no) { store.setNotePlay(pc, .no) },
-            MtsDropdownItem(label: "Note on Left", active: current == .left) { store.setNotePlay(pc, .left) },
-            MtsDropdownItem(label: "Note on Right", active: current == .right) { store.setNotePlay(pc, .right) },
+            MtsDropdownItem(label: "Play (Yes)", active: current == .yes) { apply(.yes) },
+            MtsDropdownItem(label: "Mute (No)", active: current == .no) { apply(.no) },
+            MtsDropdownItem(label: "Note on Left", active: current == .left) { apply(.left) },
+            MtsDropdownItem(label: "Note on Right", active: current == .right) { apply(.right) },
         ]
         store.dropdown = MtsDropdownRequest(items: items, width: 124, anchor: anchor)
     }
 
     private func slideCell(pc: Int, enabled: Bool, muted: Bool) -> some View {
         Button {
-            store.setNoteSlide(pc, !enabled)
+            if NSEvent.modifierFlags.contains(.option) {
+                store.setAllNotesSlide(!enabled)
+            } else {
+                store.setNoteSlide(pc, !enabled)
+            }
         } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: 3)
