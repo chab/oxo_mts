@@ -1,0 +1,628 @@
+{
+  "format": "oxo_mts_preset",
+  "version": 1,
+  "name": "Arabic Maqamat",
+  "master_tune_deci_hz": 4400,
+  "active_scene": 0,
+  "launch_grid_sixteenths": 16,
+  "bypass": false,
+  "midi_scene_trigger": 0,
+  "scenes": [
+    {
+      "name": "Rast C",
+      "notes": [
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": -50,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": -50,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        }
+      ]
+    },
+    {
+      "name": "Bayati D",
+      "notes": [
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": -50,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "left"
+        }
+      ]
+    },
+    {
+      "name": "Hijaz D",
+      "notes": [
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 12,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": -14,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        }
+      ]
+    },
+    {
+      "name": "Saba D",
+      "notes": [
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": -50,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "right"
+        },
+        {
+          "fine": -35,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        }
+      ]
+    },
+    {
+      "name": "",
+      "notes": [
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        }
+      ]
+    },
+    {
+      "name": "",
+      "notes": [
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        }
+      ]
+    },
+    {
+      "name": "",
+      "notes": [
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        }
+      ]
+    },
+    {
+      "name": "",
+      "notes": [
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        },
+        {
+          "fine": 0,
+          "coarse": 0,
+          "octave": 0,
+          "play": "yes"
+        }
+      ]
+    }
+  ]
+}
