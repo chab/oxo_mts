@@ -35,8 +35,8 @@ enum MtsTheme {
     static let buttonBg = Color(hex: 0x1D1F27)
     static let buttonText = Color(hex: 0x8F96A3)
 
-    static let whiteKeyBg = Color(hex: 0x4A505B)
-    static let whiteKeyText = Color(hex: 0xF2F4F7)
+    static let whiteKeyBg = Color(hex: 0x353942)
+    static let whiteKeyText = Color(hex: 0xDEE1E6)
     static let blackKeyBg = Color(hex: 0x121418)
     static let blackKeyText = Color(hex: 0x8A8F98)
 

@@ -5,12 +5,30 @@ private final class MtsHostingView: NSHostingView<MtsRootView> {
     var onKeyDown: ((NSEvent) -> Bool)?
 
     override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window else { return }
+            if let focused = window.firstResponder as? NSView,
+               focused === self || focused.isDescendant(of: self) {
+                return
+            }
+            window.makeFirstResponder(self)
+        }
+    }
 
     override func keyDown(with event: NSEvent) {
         if onKeyDown?(event) == true {
             return
         }
         super.keyDown(with: event)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if onKeyDown?(event) == true { return true }
+        return super.performKeyEquivalent(with: event)
     }
 }
 
