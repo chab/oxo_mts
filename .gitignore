@@ -1,0 +1,12 @@
+# Build outputs
+OxoMtsVST3/build/
+MtsCoreTests/build/
+build/
+
+# Large third-party SDK (cloned per CMakeLists.txt / README.md)
+third_party/vst3sdk/
+
+# macOS / IDE
+.DS_Store
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
