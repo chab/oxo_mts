@@ -17,7 +17,7 @@ namespace oxo {
 
 namespace {
 constexpr int kDefaultEditorWidth = 780;
-constexpr int kFallbackEditorHeight = 310;
+constexpr int kFallbackEditorHeight = 344;
 constexpr int kMinEditorWidth = 546; // 70%
 constexpr int kMinEditorHeight = 1;
 
@@ -54,9 +54,12 @@ OxoMtsEditorView::OxoMtsEditorView(vst3::OxoMtsVst3Engine *engine)
     double lastWidth = 0.0;
     double lastHeight = 0.0;
     if (engine != nullptr && engine->GetLastEditorSize(lastWidth, lastHeight)) {
-        rect = ViewRect(0, 0,
-                        std::max(static_cast<int32>(std::lround(lastWidth)), static_cast<int32>(kMinEditorWidth)),
-                        std::max(static_cast<int32>(std::lround(lastHeight)), static_cast<int32>(kMinEditorHeight)));
+        const int w = std::max(static_cast<int>(std::lround(lastWidth)), kMinEditorWidth);
+        const double fitH = OxoMtsEditorFitContentHeight(static_cast<double>(w));
+        const int h = fitH > 0
+            ? std::max(static_cast<int>(std::lround(fitH)), kMinEditorHeight)
+            : std::max(static_cast<int>(std::lround(lastHeight)), kMinEditorHeight);
+        rect = ViewRect(0, 0, w, h);
         return;
     }
     const int width = PreferredEditorWidth();

@@ -25,6 +25,7 @@ inline nlohmann::json EncodeNote(const NoteTuning &n) {
         {"coarse", n.coarse},
         {"octave", n.octave},
         {"play", PlayModeToString(n.play)},
+        {"slide", n.slide},
     };
 }
 
@@ -38,6 +39,9 @@ inline NoteTuning DecodeNote(const nlohmann::json &j) {
         n.play = PlayModeFromString(j["play"].get<std::string>());
     } else if (j.contains("play") && j["play"].is_number_integer()) {
         n.play = ClampPlayMode(j["play"].get<int>());
+    }
+    if (j.contains("slide") && j["slide"].is_boolean()) {
+        n.slide = j["slide"].get<bool>();
     }
     n.Clamp();
     return n;
@@ -81,6 +85,7 @@ inline nlohmann::json EncodePresetJson(const Preset &preset) {
         {"version", kDocumentVersion},
         {"name", preset.name},
         {"master_tune_deci_hz", preset.masterTuneDeciHz},
+        {"slide_time_ms", preset.slideTimeMs},
         {"active_scene", preset.activeScene},
         {"launch_grid_sixteenths", preset.launchGridSixteenths},
         {"bypass", preset.bypass},
@@ -112,6 +117,9 @@ inline DecodeError DecodePresetJson(const nlohmann::json &j, Preset &out) {
         p.masterTuneDeciHz = j["master_tune_deci_hz"].get<int>();
     } else if (j.contains("master_tune_hz") && j["master_tune_hz"].is_number()) {
         p.masterTuneDeciHz = static_cast<int>(std::lround(j["master_tune_hz"].get<double>() * 10.0));
+    }
+    if (j.contains("slide_time_ms") && j["slide_time_ms"].is_number()) {
+        p.slideTimeMs = j["slide_time_ms"].get<int>();
     }
     if (j.contains("active_scene") && j["active_scene"].is_number_integer()) {
         p.activeScene = j["active_scene"].get<int>();

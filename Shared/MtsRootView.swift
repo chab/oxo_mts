@@ -144,6 +144,10 @@ struct MtsRootView: View {
             masterTuneControl
                 .mtsPlace(T.masterTune)
 
+            // Slide Time mini-knob (0..4000 ms, 250 ms default)
+            slideTimeControl
+                .mtsPlace(T.slideTime)
+
             // Bypass (12-TET)
             MtsTopBarButton(action: { store.toggleBypass() }, lit: store.preset.bypass) {
                 Text(store.preset.bypass ? "12-TET" : "BYPASS")
@@ -218,6 +222,34 @@ struct MtsRootView: View {
                 .font(.system(size: 8.2, weight: nonDefault ? .semibold : .medium))
                 .monospacedDigit()
                 .foregroundStyle(nonDefault ? MtsTheme.accent : MtsTheme.topBarMuted)
+                .lineLimit(1)
+        }
+    }
+
+    private var slideTimeControl: some View {
+        let ms = store.preset.slideTimeMs
+        let anySlideEnabled = store.activeScene.notes.contains(where: \.slide)
+        let lit = ms > 0 && anySlideEnabled
+        return VStack(spacing: 2) {
+            MtsMiniKnob(
+                value: Binding(
+                    get: { MtsStore.slideTimeStep(forMs: store.preset.slideTimeMs) },
+                    set: { store.setSlideTimeMs(MtsStore.slideTimeMs(forStep: $0)) }
+                ),
+                range: 0...200,
+                defaultValue: MtsStore.slideTimeStep(forMs: 250),
+                highlightNonDefault: ms != 250,
+                onInteractionBegan: { store.beginUndoableEdit() },
+                onHoverReadout: {
+                    store.showReadout("SLIDE TIME", MtsStore.formatSlideTime(store.preset.slideTimeMs))
+                }
+            )
+            .frame(width: 15, height: 15)
+
+            Text(MtsStore.formatSlideTimeCompact(ms))
+                .font(.system(size: 8.2, weight: lit ? .semibold : .medium))
+                .monospacedDigit()
+                .foregroundStyle(lit ? MtsTheme.playSnap : MtsTheme.topBarMuted)
                 .lineLimit(1)
         }
     }

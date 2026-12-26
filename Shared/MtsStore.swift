@@ -63,9 +63,31 @@ struct MtsNoteTuning: Codable, Equatable {
     var coarse: Int = 0
     var octave: Int = 0
     var play: MtsPlayMode = .yes
+    var slide: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case fine, coarse, octave, play, slide
+    }
+
+    init(fine: Int = 0, coarse: Int = 0, octave: Int = 0, play: MtsPlayMode = .yes, slide: Bool = false) {
+        self.fine = fine
+        self.coarse = coarse
+        self.octave = octave
+        self.play = play
+        self.slide = slide
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        fine = try c.decodeIfPresent(Int.self, forKey: .fine) ?? 0
+        coarse = try c.decodeIfPresent(Int.self, forKey: .coarse) ?? 0
+        octave = try c.decodeIfPresent(Int.self, forKey: .octave) ?? 0
+        play = try c.decodeIfPresent(MtsPlayMode.self, forKey: .play) ?? .yes
+        slide = try c.decodeIfPresent(Bool.self, forKey: .slide) ?? false
+    }
 
     var isDefault: Bool {
-        fine == 0 && coarse == 0 && octave == 0 && play == .yes
+        fine == 0 && coarse == 0 && octave == 0 && play == .yes && !slide
     }
 
     mutating func resetKnobs() {
@@ -77,6 +99,7 @@ struct MtsNoteTuning: Codable, Equatable {
     mutating func resetAll() {
         resetKnobs()
         play = .yes
+        slide = false
     }
 }
 
@@ -114,6 +137,7 @@ struct MtsPreset: Codable, Equatable {
     var version: Int = 1
     var name: String = "Init"
     var masterTuneDeciHz: Int = 4400
+    var slideTimeMs: Int = 250
     var activeScene: Int = 0
     var launchGridSixteenths: Int = 16
     var bypass: Bool = false
@@ -123,11 +147,33 @@ struct MtsPreset: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case format, version, name
         case masterTuneDeciHz = "master_tune_deci_hz"
+        case slideTimeMs = "slide_time_ms"
         case activeScene = "active_scene"
         case launchGridSixteenths = "launch_grid_sixteenths"
         case bypass
         case midiSceneTrigger = "midi_scene_trigger"
         case scenes
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        format = try c.decodeIfPresent(String.self, forKey: .format) ?? "oxo_mts_preset"
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Init"
+        masterTuneDeciHz = try c.decodeIfPresent(Int.self, forKey: .masterTuneDeciHz) ?? 4400
+        slideTimeMs = (try c.decodeIfPresent(Int.self, forKey: .slideTimeMs) ?? 250).clamped(to: 0...4000)
+        activeScene = (try c.decodeIfPresent(Int.self, forKey: .activeScene) ?? 0).clamped(to: 0...7)
+        launchGridSixteenths = try c.decodeIfPresent(Int.self, forKey: .launchGridSixteenths) ?? 16
+        bypass = try c.decodeIfPresent(Bool.self, forKey: .bypass) ?? false
+        midiSceneTrigger = try c.decodeIfPresent(Int.self, forKey: .midiSceneTrigger) ?? 0
+        let decodedScenes = try c.decodeIfPresent([MtsScene].self, forKey: .scenes) ?? []
+        var padded = Array(repeating: MtsScene(), count: 8)
+        for i in 0..<min(decodedScenes.count, 8) {
+            padded[i] = decodedScenes[i]
+        }
+        scenes = padded
     }
 
     static func defaultSceneName(_ index: Int) -> String {
@@ -634,6 +680,27 @@ final class MtsStore {
         showReadout("\(Self.noteNames[pc]) PLAY", resolvedPlayDescription(pc: pc, mode: mode))
     }
 
+    func setNoteSlide(_ pc: Int, _ slide: Bool) {
+        beginUndoableEdit()
+        let idx = preset.activeScene.clamped(to: 0...7)
+        preset.scenes[idx].notes[pc].slide = slide
+        hooks?.setNoteSlide?(hooks?.context, Int32(pc), slide ? 1 : 0)
+        syncGenerationAfterDirectEdit()
+        showReadout("\(Self.noteNames[pc]) SLIDE", slide ? "On" : "Off")
+    }
+
+    func toggleAllNoteSlides() {
+        beginUndoableEdit()
+        let idx = preset.activeScene.clamped(to: 0...7)
+        let enableAll = !preset.scenes[idx].notes.allSatisfy(\.slide)
+        for pc in 0..<12 {
+            preset.scenes[idx].notes[pc].slide = enableAll
+            hooks?.setNoteSlide?(hooks?.context, Int32(pc), enableAll ? 1 : 0)
+        }
+        syncGenerationAfterDirectEdit()
+        showReadout("SLIDE ALL", enableAll ? "On" : "Off")
+    }
+
     func resolvedPlayDescription(pc: Int, mode: MtsPlayMode) -> String {
         switch mode {
         case .yes: return "Play"
@@ -666,6 +733,38 @@ final class MtsStore {
         hooks?.setMasterTune?(hooks?.context, Int32(clamped))
         syncGenerationAfterDirectEdit()
         showReadout("MASTER TUNE", Self.formatMasterTune(clamped))
+    }
+
+    func setSlideTimeMs(_ ms: Int) {
+        let clamped = ms.clamped(to: 0...4000)
+        preset.slideTimeMs = clamped
+        hooks?.setSlideTimeMs?(hooks?.context, Int32(clamped))
+        syncGenerationAfterDirectEdit()
+        showReadout("SLIDE TIME", Self.formatSlideTime(clamped))
+    }
+
+    static func slideTimeStep(forMs ms: Int) -> Int {
+        let norm = sqrt(Double(ms.clamped(to: 0...4000)) / 4000.0)
+        return Int((norm * 200.0).rounded()).clamped(to: 0...200)
+    }
+
+    static func slideTimeMs(forStep step: Int) -> Int {
+        let t = Double(step.clamped(to: 0...200)) / 200.0
+        return Int((4000.0 * t * t).rounded()).clamped(to: 0...4000)
+    }
+
+    static func formatSlideTime(_ ms: Int) -> String {
+        if ms < 1000 {
+            return "\(ms) ms"
+        }
+        return String(format: "%.2f s", Double(ms) / 1000.0)
+    }
+
+    static func formatSlideTimeCompact(_ ms: Int) -> String {
+        if ms < 1000 {
+            return "\(ms)ms"
+        }
+        return String(format: "%.1fs", Double(ms) / 1000.0)
     }
 
     func toggleBypass() {

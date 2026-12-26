@@ -9,11 +9,13 @@ inline constexpr Steinberg::Vst::ParamID kParamScene = 1;
 inline constexpr Steinberg::Vst::ParamID kParamBypass = 2;
 inline constexpr Steinberg::Vst::ParamID kParamMasterTune = 3;
 inline constexpr Steinberg::Vst::ParamID kParamLaunchGrid = 4;
+inline constexpr Steinberg::Vst::ParamID kParamSlideTime = 5;
 
 inline constexpr Steinberg::Vst::ParamID kParamFineBase = 100;   // 100..111 (C..B)
 inline constexpr Steinberg::Vst::ParamID kParamCoarseBase = 112; // 112..123 (C..B)
 inline constexpr Steinberg::Vst::ParamID kParamOctaveBase = 124; // 124..135 (C..B)
 inline constexpr Steinberg::Vst::ParamID kParamPlayBase = 136;   // 136..147 (C..B)
+inline constexpr Steinberg::Vst::ParamID kParamSlideBase = 148;  // 148..159 (C..B)
 
 inline constexpr Steinberg::Vst::ParamID kParamProgramChange = 200;
 
@@ -21,6 +23,7 @@ inline constexpr Steinberg::Vst::UnitID kUnitFine = 1;
 inline constexpr Steinberg::Vst::UnitID kUnitCoarse = 2;
 inline constexpr Steinberg::Vst::UnitID kUnitOctave = 3;
 inline constexpr Steinberg::Vst::UnitID kUnitPlay = 4;
+inline constexpr Steinberg::Vst::UnitID kUnitSlide = 5;
 
 inline double FineToNormalized(int fine) {
     return static_cast<double>(fine - oxo::mts::kFineMin) /
@@ -85,6 +88,20 @@ inline int NormalizedToLaunchGrid(double norm) {
     const int maxIdx = static_cast<int>(oxo::mts::kLaunchGrids.size()) - 1;
     const int idx = std::clamp(static_cast<int>(std::lround(norm * maxIdx)), 0, maxIdx);
     return oxo::mts::kLaunchGrids[idx];
+}
+
+// Quadratic taper: 0.0 -> 0 ms, 0.25 -> 250 ms, 0.5 -> 1000 ms, 1.0 -> 4000 ms.
+inline double SlideTimeToNormalized(int ms) {
+    const double clamped = static_cast<double>(
+        std::clamp(ms, oxo::mts::kSlideTimeMinMs, oxo::mts::kSlideTimeMaxMs));
+    return std::sqrt(clamped / static_cast<double>(oxo::mts::kSlideTimeMaxMs));
+}
+inline int NormalizedToSlideTime(double norm) {
+    const double n = std::clamp(norm, 0.0, 1.0);
+    const double ms = n * n * static_cast<double>(oxo::mts::kSlideTimeMaxMs);
+    return std::clamp(static_cast<int>(std::lround(ms)),
+                      oxo::mts::kSlideTimeMinMs,
+                      oxo::mts::kSlideTimeMaxMs);
 }
 
 } // namespace oxo::mts_params

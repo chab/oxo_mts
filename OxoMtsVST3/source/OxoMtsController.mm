@@ -88,11 +88,20 @@ tresult PLUGIN_API OxoMtsController::initialize(FUnknown *context) {
         parameters.addParameter(gridParam);
     }
 
+    {
+        auto *slideParam = new Vst::Parameter(
+            USTRING("Slide Time"), mts_params::kParamSlideTime, USTRING("ms"),
+            mts_params::SlideTimeToNormalized(mts::kSlideTimeDefaultMs),
+            0, Vst::ParameterInfo::kCanAutomate);
+        parameters.addParameter(slideParam);
+    }
+
     // Active-scene note parameter units
     addUnit(new Vst::Unit(USTRING("Fine"), mts_params::kUnitFine, Vst::kRootUnitId));
     addUnit(new Vst::Unit(USTRING("Coarse"), mts_params::kUnitCoarse, Vst::kRootUnitId));
     addUnit(new Vst::Unit(USTRING("Octave"), mts_params::kUnitOctave, Vst::kRootUnitId));
     addUnit(new Vst::Unit(USTRING("Play"), mts_params::kUnitPlay, Vst::kRootUnitId));
+    addUnit(new Vst::Unit(USTRING("Slide"), mts_params::kUnitSlide, Vst::kRootUnitId));
 
     for (int pc = 0; pc < mts::kNoteCount; ++pc) {
         char title[32];
@@ -126,6 +135,14 @@ tresult PLUGIN_API OxoMtsController::initialize(FUnknown *context) {
         playParam->appendString(USTRING("Left"));
         playParam->appendString(USTRING("Right"));
         parameters.addParameter(playParam);
+
+        snprintf(title, sizeof(title), "%s Slide", mts::kNoteNames[pc]);
+        auto *noteSlideParam = new Vst::StringListParameter(
+            USTRING(title), mts_params::kParamSlideBase + pc, nullptr,
+            Vst::ParameterInfo::kCanAutomate, mts_params::kUnitSlide);
+        noteSlideParam->appendString(USTRING("Off"));
+        noteSlideParam->appendString(USTRING("On"));
+        parameters.addParameter(noteSlideParam);
     }
 
     // MIDI Program Change -> Scene 1..8
@@ -200,12 +217,14 @@ tresult PLUGIN_API OxoMtsController::setComponentState(IBStream *state) {
     setParamNormalized(mts_params::kParamBypass, p.bypass ? 1.0 : 0.0);
     setParamNormalized(mts_params::kParamMasterTune, mts_params::MasterTuneToNormalized(p.masterTuneDeciHz));
     setParamNormalized(mts_params::kParamLaunchGrid, mts_params::LaunchGridToNormalized(p.launchGridSixteenths));
+    setParamNormalized(mts_params::kParamSlideTime, mts_params::SlideTimeToNormalized(p.slideTimeMs));
     const auto &sc = p.scenes[p.activeScene];
     for (int pc = 0; pc < mts::kNoteCount; ++pc) {
         setParamNormalized(mts_params::kParamFineBase + pc, mts_params::FineToNormalized(sc.notes[pc].fine));
         setParamNormalized(mts_params::kParamCoarseBase + pc, mts_params::CoarseToNormalized(sc.notes[pc].coarse));
         setParamNormalized(mts_params::kParamOctaveBase + pc, mts_params::OctaveToNormalized(sc.notes[pc].octave));
         setParamNormalized(mts_params::kParamPlayBase + pc, mts_params::PlayToNormalized(sc.notes[pc].play));
+        setParamNormalized(mts_params::kParamSlideBase + pc, sc.notes[pc].slide ? 1.0 : 0.0);
     }
     return kResultOk;
 }

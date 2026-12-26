@@ -1,4 +1,5 @@
 #include "MtsCore/MtsDocument.hpp"
+#include "MtsCore/MtsGlide.hpp"
 #include "MtsCore/MtsMasterBridge.hpp"
 #include "MtsCore/MtsModel.hpp"
 #include "MtsCore/MtsQuantizer.hpp"
@@ -317,6 +318,66 @@ void TestLiveMtsEspRoundtrip() {
     EXPECT(!master.IsRegistered());
 }
 
+void TestGlidePerNoteTransition() {
+    Scene a;
+    a.notes[0].slide = true;  // C slides to next scene
+    a.notes[4].slide = false; // E snaps immediately
+
+    Scene b;
+    b.notes[0].octave = 1; // C jumps +1 octave (2x freq)
+    b.notes[4].coarse = 2; // E jumps +2 semitones
+
+    const auto solvedA = Solve(a, 440.0);
+    const auto solvedB = Solve(b, 440.0);
+
+    TuningGlide glide;
+    glide.SnapTo(solvedA);
+    EXPECT(!glide.IsActive());
+    EXPECT_NEAR(glide.Current().freqs[60], solvedA.freqs[60], 1e-6);
+
+    glide.TransitionTo(a, solvedB, 1000);
+    EXPECT(glide.IsActive());
+    // At t=0: C stays at solvedA, E snaps immediately to solvedB
+    EXPECT_NEAR(glide.Current().freqs[60], solvedA.freqs[60], 1e-6);
+    EXPECT_NEAR(glide.Current().freqs[64], solvedB.freqs[64], 1e-6);
+
+    // At t=0.5 (500ms): C must be at geometric mean (halfway in cents = +600 cents = sqrt(2) * f0)
+    EXPECT(glide.Advance(0.5));
+    EXPECT(glide.IsActive());
+    const double expectedHalfC = std::sqrt(solvedA.freqs[60] * solvedB.freqs[60]);
+    EXPECT_NEAR(glide.Current().freqs[60], expectedHalfC, 1e-4);
+    EXPECT_NEAR(glide.Current().freqs[64], solvedB.freqs[64], 1e-6);
+
+    // Mid-slide retrigger to Scene C (where C goes back to 0 octave) starts from current pitch
+    Scene c;
+    const auto solvedC = Solve(c, 440.0);
+    b.notes[0].slide = true;
+    glide.TransitionTo(b, solvedC, 500);
+    EXPECT(glide.IsActive());
+    EXPECT_NEAR(glide.Current().freqs[60], expectedHalfC, 1e-4);
+
+    // Finish glide
+    EXPECT(glide.Advance(0.5));
+    EXPECT(!glide.IsActive());
+    EXPECT_NEAR(glide.Current().freqs[60], solvedC.freqs[60], 1e-6);
+
+    // Slide time 0 snaps immediately even if slide checkbox is enabled
+    glide.TransitionTo(a, solvedB, 0);
+    EXPECT(!glide.IsActive());
+    EXPECT_NEAR(glide.Current().freqs[60], solvedB.freqs[60], 1e-6);
+
+    // Document roundtrip of slide + slide_time_ms
+    Preset p;
+    p.slideTimeMs = 750;
+    p.scenes[0].notes[3].slide = true;
+    const std::string json = EncodePresetString(p);
+    Preset decoded;
+    EXPECT(DecodePresetString(json, decoded) == DecodeError::Ok);
+    EXPECT(decoded.slideTimeMs == 750);
+    EXPECT(decoded.scenes[0].notes[3].slide == true);
+    EXPECT(decoded.scenes[0].notes[4].slide == false);
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -332,6 +393,7 @@ int main(int argc, char **argv) {
         {"DocumentRoundtrip", TestDocumentRoundtrip},
         {"ScalaExportAndImportRoundtrip", TestScalaExportAndImportRoundtrip},
         {"LiveMtsEspRoundtrip", TestLiveMtsEspRoundtrip},
+        {"GlidePerNoteTransition", TestGlidePerNoteTransition},
     };
 
     int ran = 0;

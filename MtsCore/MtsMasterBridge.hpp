@@ -127,6 +127,15 @@ public:
 #endif
     }
 
+    void PushFrequenciesOnly(const std::array<double, kMidiNoteCount> &freqs) {
+        if (!registered_.load(std::memory_order_acquire)) return;
+#ifndef OXO_MTS_NO_LIBMTS
+        MTS_SetNoteTunings(freqs.data());
+#else
+        (void)freqs;
+#endif
+    }
+
 private:
     std::atomic<bool> registered_{false};
     std::atomic<MasterStatus> status_{MasterStatus::Disconnected};

@@ -39,7 +39,8 @@ struct MtsTableView: View {
             ForEach([L.headerHeight,
                      L.headerHeight + L.knobRowHeight,
                      L.headerHeight + L.knobRowHeight * 2,
-                     L.headerHeight + L.knobRowHeight * 3], id: \.self) { y in
+                     L.headerHeight + L.knobRowHeight * 3,
+                     L.headerHeight + L.knobRowHeight * 3 + L.playRowHeight], id: \.self) { y in
                 Rectangle()
                     .fill(MtsTheme.gridLine)
                     .frame(width: L.panel.w - 2, height: 1)
@@ -73,6 +74,14 @@ struct MtsTableView: View {
             rowLabel(title: "PLAY", subtitle: "YES/NO/L/R")
                 .frame(width: L.labelWidth, height: L.playRowHeight)
                 .offset(x: 0, y: L.headerHeight + L.knobRowHeight * 3)
+
+            Button { store.toggleAllNoteSlides() } label: {
+                rowLabel(title: "SLIDE", subtitle: "TO NEXT")
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MtsInstantButtonStyle())
+            .frame(width: L.labelWidth, height: L.slideRowHeight)
+            .offset(x: 0, y: L.headerHeight + L.knobRowHeight * 3 + L.playRowHeight)
 
             // 12 note columns x 4 rows
             ForEach(0..<12, id: \.self) { pc in
@@ -135,6 +144,11 @@ struct MtsTableView: View {
                 playCell(pc: pc, mode: tuning.play)
                     .frame(width: L.colWidth, height: L.playRowHeight)
                     .offset(x: colX, y: L.headerHeight + L.knobRowHeight * 3)
+
+                // Row 5: SLIDE
+                slideCell(pc: pc, enabled: tuning.slide, muted: tuning.play == .no)
+                    .frame(width: L.colWidth, height: L.slideRowHeight)
+                    .offset(x: colX, y: L.headerHeight + L.knobRowHeight * 3 + L.playRowHeight)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 4))
@@ -333,5 +347,39 @@ struct MtsTableView: View {
             MtsDropdownItem(label: "Note on Right", active: current == .right) { store.setNotePlay(pc, .right) },
         ]
         store.dropdown = MtsDropdownRequest(items: items, width: 124, anchor: anchor)
+    }
+
+    private func slideCell(pc: Int, enabled: Bool, muted: Bool) -> some View {
+        Button {
+            store.setNoteSlide(pc, !enabled)
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(enabled ? MtsTheme.playSnap.opacity(0.22) : MtsTheme.seqButtonBg)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3)
+                            .strokeBorder(
+                                enabled ? MtsTheme.playSnap.opacity(0.85) : MtsTheme.panelBorder,
+                                lineWidth: 1
+                            )
+                    )
+                    .frame(width: 18, height: 18)
+
+                if enabled {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(MtsTheme.playSnap)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(MtsInstantButtonStyle())
+        .opacity(muted && !enabled ? 0.35 : 1.0)
+        .onHover { hovering in
+            if hovering {
+                store.showReadout("\(MtsStore.noteNames[pc]) SLIDE", enabled ? "On" : "Off")
+            }
+        }
     }
 }

@@ -22,7 +22,7 @@ extension View {
 }
 
 enum MtsL {
-    static let canvas = CGSize(width: 780, height: 310)
+    static let canvas = CGSize(width: 780, height: 344)
     static let aspect = canvas.width / canvas.height
 
     static func contentHeight(forWidth width: CGFloat) -> CGFloat {
@@ -31,19 +31,20 @@ enum MtsL {
 
     enum TopBar {
         static let height: CGFloat = 44
-        static let logoHit = MtsRect(x: 8, y: 6, w: 104, h: 32)
+        static let logoHit = MtsRect(x: 8, y: 6, w: 100, h: 32)
         static let logoMark = MtsRect(x: 10, y: 14, w: 54, h: 15)
-        static let modelBadge = MtsRect(x: 68, y: 13, w: 42, h: 18)
+        static let modelBadge = MtsRect(x: 68, y: 13, w: 38, h: 18)
 
-        static let lastChanged = MtsRect(x: 116, y: 7, w: 106, h: 30)
+        static let lastChanged = MtsRect(x: 112, y: 7, w: 94, h: 30)
 
-        static let presetBlock = MtsRect(x: 226, y: 10, w: 212, h: 24)
-        static let presetArrowWidth: CGFloat = 24
-        static let save = MtsRect(x: 444, y: 10, w: 60, h: 24)
+        static let presetBlock = MtsRect(x: 208, y: 10, w: 196, h: 24)
+        static let presetArrowWidth: CGFloat = 22
+        static let save = MtsRect(x: 409, y: 10, w: 56, h: 24)
 
-        static let masterTune = MtsRect(x: 508, y: 4, w: 48, h: 36)
-        static let bypass = MtsRect(x: 560, y: 10, w: 54, h: 24)
-        static let mtsStatus = MtsRect(x: 619, y: 10, w: 72, h: 24)
+        static let masterTune = MtsRect(x: 469, y: 4, w: 46, h: 36)
+        static let slideTime = MtsRect(x: 517, y: 4, w: 46, h: 36)
+        static let bypass = MtsRect(x: 567, y: 10, w: 50, h: 24)
+        static let mtsStatus = MtsRect(x: 621, y: 10, w: 70, h: 24)
 
         static let undo = MtsRect(x: 696, y: 10, w: 22, h: 24)
         static let redo = MtsRect(x: 720, y: 10, w: 22, h: 24)
@@ -51,12 +52,13 @@ enum MtsL {
     }
 
     enum Table {
-        static let panel = MtsRect(x: 10, y: 48, w: 760, h: 210)
+        static let panel = MtsRect(x: 10, y: 48, w: 760, h: 244)
         static let labelWidth: CGFloat = 88
         static let colWidth: CGFloat = 56 // 12 * 56 = 672, 88 + 672 = 760
         static let headerHeight: CGFloat = 46
         static let knobRowHeight: CGFloat = 40
-        static let playRowHeight: CGFloat = 44
+        static let playRowHeight: CGFloat = 40
+        static let slideRowHeight: CGFloat = 38
         static let miniKnobSize: CGFloat = 16
 
         static func colX(_ note: Int) -> CGFloat {
@@ -74,7 +76,7 @@ enum MtsL {
     }
 
     enum Scenes {
-        static let y: CGFloat = 266
+        static let y: CGFloat = 300
         static let h: CGFloat = 34
         static let chipW: CGFloat = 80
         static let gap: CGFloat = 5

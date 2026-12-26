@@ -23,6 +23,11 @@ inline constexpr int kMasterTuneMinDeciHz = 4150;
 inline constexpr int kMasterTuneMaxDeciHz = 4650;
 inline constexpr int kMasterTuneDefaultDeciHz = 4400;
 
+// Scene-to-scene per-note pitch slide duration in milliseconds.
+inline constexpr int kSlideTimeMinMs = 0;
+inline constexpr int kSlideTimeMaxMs = 4000;
+inline constexpr int kSlideTimeDefaultMs = 250;
+
 inline constexpr std::array<int, 6> kLaunchGrids = {0, 4, 8, 16, 32, 64};
 
 inline constexpr const char *kNoteNames[kNoteCount] = {
@@ -104,6 +109,7 @@ struct NoteTuning {
     int coarse = 0;
     int octave = 0;
     PlayMode play = PlayMode::Yes;
+    bool slide = false;
 
     void Clamp() {
         fine = std::clamp(fine, kFineMin, kFineMax);
@@ -121,6 +127,7 @@ struct NoteTuning {
     void ResetAll() {
         ResetKnobs();
         play = PlayMode::Yes;
+        slide = false;
     }
 
     double TotalCents() const {
@@ -128,12 +135,12 @@ struct NoteTuning {
     }
 
     bool IsDefault() const {
-        return fine == 0 && coarse == 0 && octave == 0 && play == PlayMode::Yes;
+        return fine == 0 && coarse == 0 && octave == 0 && play == PlayMode::Yes && !slide;
     }
 
     bool operator==(const NoteTuning &other) const {
         return fine == other.fine && coarse == other.coarse &&
-               octave == other.octave && play == other.play;
+               octave == other.octave && play == other.play && slide == other.slide;
     }
     bool operator!=(const NoteTuning &other) const { return !(*this == other); }
 };
@@ -178,6 +185,7 @@ struct Scene {
 struct Preset {
     std::string name = "Init";
     int masterTuneDeciHz = kMasterTuneDefaultDeciHz;
+    int slideTimeMs = kSlideTimeDefaultMs;
     int activeScene = 0;
     int launchGridSixteenths = 16;
     bool bypass = false;
@@ -190,6 +198,7 @@ struct Preset {
 
     void Clamp() {
         masterTuneDeciHz = std::clamp(masterTuneDeciHz, kMasterTuneMinDeciHz, kMasterTuneMaxDeciHz);
+        slideTimeMs = std::clamp(slideTimeMs, kSlideTimeMinMs, kSlideTimeMaxMs);
         activeScene = std::clamp(activeScene, 0, kSceneCount - 1);
         launchGridSixteenths = SanitizeLaunchGrid(launchGridSixteenths);
         midiSceneTrigger = ClampMidiSceneTrigger(static_cast<int>(midiSceneTrigger));
@@ -208,6 +217,7 @@ struct Preset {
     bool operator==(const Preset &other) const {
         return name == other.name &&
                masterTuneDeciHz == other.masterTuneDeciHz &&
+               slideTimeMs == other.slideTimeMs &&
                activeScene == other.activeScene &&
                launchGridSixteenths == other.launchGridSixteenths &&
                bypass == other.bypass &&

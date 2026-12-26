@@ -19,13 +19,16 @@ cross-plugin `libMTS` IPC).
 
 - `MtsCore/` — header-only C++17, zero OS deps:
   - `MtsModel.hpp` — `NoteTuning` (`fine` -100..+100, `coarse` -12..+12,
-    `octave` -2..+2, `PlayMode`: `Yes`/`No`/`Left`/`Right`), `Scene` (12 notes,
-    `RotateLeft`/`RotateRight`, `ResetKnobs`, `ResetAll`), `Preset` (8 scenes,
-    `masterTuneDeciHz` 4150..4650 default 4400 = 440.0 Hz, `launchGridSixteenths`,
-    `bypass`, `midiSceneTrigger`).
+    `octave` -2..+2, `PlayMode`: `Yes`/`No`/`Left`/`Right`, `slide` bool),
+    `Scene` (12 notes, `RotateLeft`/`RotateRight`, `ResetKnobs`, `ResetAll`),
+    `Preset` (8 scenes, `masterTuneDeciHz` 4150..4650 default 4400 = 440.0 Hz,
+    `slideTimeMs` 0..4000 default 250, `launchGridSixteenths`, `bypass`,
+    `midiSceneTrigger`).
   - `MtsSolver.hpp` — computes 128-note Hz table + 128-note filter mask.
     `Left`/`Right` wrap across octaves and inherit the target active key's
     full tuning; `No` filters and supplies nearest lower active fallback Hz.
+  - `MtsGlide.hpp` — per-note logarithmic-pitch (cents-linear) glide across
+    scene switches for pitch classes with `fromScene.notes[pc].slide == true`.
   - `MtsQuantizer.hpp` — host-transport quantized scene launch
     (`0`=Now, `4`=1 beat, `8`=2 beats, `16`=1 bar, `32`=2 bars, `64`=4 bars),
     respecting host time signature; reports launch progress `[0, 1]`.
@@ -35,15 +38,16 @@ cross-plugin `libMTS` IPC).
     master check, IPC crash-recovery reinit, missing library detection, client
     count, v1.03 metadata).
 - `MtsCoreTests/` — standalone C++17 tests including live `libMTSMaster` ->
-  `libMTSClient` roundtrip. `make -C MtsCoreTests test` (10 tests).
+  `libMTSClient` roundtrip. `make -C MtsCoreTests test` (11 tests).
 - `OxoMtsVST3/` — cross-platform VST3 Instrument plugin (`PlugType::kInstrument`,
-  stereo silent out + 16-ch MIDI In, 52 automatable params + Program Change):
+  stereo silent out + 16-ch MIDI In, 65 automatable params + Program Change):
   - `source/OxoMtsCIDs.h`, `OxoMtsParamIDs.h`, `OxoMtsVst3Engine.h`,
     `OxoMtsProcessor.{h,mm}`, `OxoMtsController.{h,mm}`, `OxoMtsEntry.cpp`
   - macOS SwiftUI view: `OxoMtsEditorView.{h,mm}`, `editor/OxoMtsVst3Bridge.h`,
     `editor/OxoMtsVst3EditorBridge.swift`
-- `Shared/` — macOS SwiftUI UI (`780x310` aspect-locked canvas):
-  - Row order: `OCTAVE`, `COARSE`, `FINE` (`MtsMiniKnob`), `PLAY` (4 icons)
+- `Shared/` — macOS SwiftUI UI (`780x344` aspect-locked canvas):
+  - Row order: `OCTAVE`, `COARSE`, `FINE` (`MtsMiniKnob`), `PLAY` (4 icons),
+    `SLIDE` (per-note checkbox; click `SLIDE` label to toggle all 12)
   - Rotate `<` / `>` scale buttons, live MIDI key highlight
   - 8 Scene chips: click=quantized launch, double-click=rename + reset knobs
     dialog, drag=swap, Option+drag=copy, right-click=Copy/Paste (pasteboard

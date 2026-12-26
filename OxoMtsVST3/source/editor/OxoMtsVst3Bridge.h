@@ -28,7 +28,9 @@ typedef struct OxoMtsVst3Hooks {
     void (*setNoteCoarse)(void *context, int32_t noteIndex, int32_t coarse);
     void (*setNoteOctave)(void *context, int32_t noteIndex, int32_t octave);
     void (*setNotePlay)(void *context, int32_t noteIndex, int32_t playMode);
+    void (*setNoteSlide)(void *context, int32_t noteIndex, int32_t slide);
     void (*setMasterTune)(void *context, int32_t deciHz);
+    void (*setSlideTimeMs)(void *context, int32_t slideTimeMs);
     void (*setBypass)(void *context, int32_t bypass);
     void (*setLaunchGrid)(void *context, int32_t sixteenths);
     void (*setMidiSceneTrigger)(void *context, int32_t triggerMode);

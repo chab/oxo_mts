@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MtsCore/MtsDocument.hpp"
+#include "MtsCore/MtsGlide.hpp"
 #include "MtsCore/MtsMasterBridge.hpp"
 #include "MtsCore/MtsModel.hpp"
 #include "MtsCore/MtsQuantizer.hpp"
@@ -17,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -167,11 +169,13 @@ public:
         }
 
         // Cache latest transport for UI-initiated quantized scene requests.
+        lastAudioProcessNs_.store(SteadyNowNs(), std::memory_order_release);
         {
             std::unique_lock<std::mutex> lock(stateMutex_, std::try_to_lock);
             if (lock.owns_lock()) {
                 lastTransport_ = transport;
-                bool changed = false;
+                bool snapChanged = false;
+                int transitionedFromScene = -1;
 
                 if (hasParamChanges) {
                     const Steinberg::int32 paramCount = data.inputParameterChanges->getParameterCount();
@@ -183,34 +187,50 @@ public:
                         Steinberg::int32 offset = 0;
                         Steinberg::Vst::ParamValue val = 0.0;
                         if (queue->getPoint(pointCount - 1, offset, val) != Steinberg::kResultOk) continue;
-                        if (ApplyHostParameterLocked(queue->getParameterId(), val, transport)) {
-                            changed = true;
+                        const int prevScene = preset_.activeScene;
+                        const auto res = ApplyHostParameterLocked(queue->getParameterId(), val, transport);
+                        if (res == ParamApplyResult::SceneSwitched) {
+                            if (transitionedFromScene < 0) transitionedFromScene = prevScene;
+                        } else if (res == ParamApplyResult::SnapChanged) {
+                            snapChanged = true;
                         }
                     }
                 }
 
                 if (midiTriggeredScene >= 0) {
+                    const int prevScene = preset_.activeScene;
                     if (quantizer_.RequestScene(midiTriggeredScene, preset_.launchGridSixteenths, transport)) {
                         preset_.activeScene = quantizer_.ActiveScene();
-                        changed = true;
+                        if (transitionedFromScene < 0) transitionedFromScene = prevScene;
                     }
                     UpdateAtomicRuntimeLocked();
                 }
 
                 if (hasPending || quantizer_.PendingScene() >= 0) {
+                    const int prevScene = preset_.activeScene;
                     if (quantizer_.AdvanceBlock(data.numSamples,
                                                 sampleRate_.load(std::memory_order_acquire),
                                                 preset_.launchGridSixteenths,
                                                 transport)) {
                         preset_.activeScene = quantizer_.ActiveScene();
-                        changed = true;
+                        if (transitionedFromScene < 0) transitionedFromScene = prevScene;
                     }
                     UpdateAtomicRuntimeLocked();
                 }
 
-                if (changed) {
+                if (snapChanged) {
                     PushActiveTuningLocked();
                     BumpGenerationLocked();
+                } else if (transitionedFromScene >= 0) {
+                    TransitionToSceneLocked(transitionedFromScene, preset_.activeScene);
+                    BumpGenerationLocked();
+                } else if (glide_.IsActive() && data.numSamples > 0) {
+                    const double sr = sampleRate_.load(std::memory_order_acquire);
+                    const double dt = static_cast<double>(data.numSamples) / (sr > 1.0 ? sr : 44100.0);
+                    if (glide_.Advance(dt)) {
+                        master_.PushFrequenciesOnly(glide_.Current().freqs);
+                    }
+                    glideActive_.store(glide_.IsActive(), std::memory_order_release);
                 }
             }
         }
@@ -284,10 +304,11 @@ public:
         bool switched = false;
         {
             std::lock_guard<std::mutex> lock(stateMutex_);
+            const int prevScene = preset_.activeScene;
             switched = quantizer_.RequestScene(sceneIndex, preset_.launchGridSixteenths, lastTransport_);
             if (switched) {
                 preset_.activeScene = quantizer_.ActiveScene();
-                PushActiveTuningLocked();
+                TransitionToSceneLocked(prevScene, preset_.activeScene);
                 BumpGenerationLocked();
             }
             UpdateAtomicRuntimeLocked();
@@ -354,6 +375,18 @@ public:
         ReportParameterToHost(mts_params::kParamPlayBase + noteIndex, mts_params::PlayToNormalized(mode));
     }
 
+    void SetNoteSlide(int noteIndex, bool slide) {
+        if (noteIndex < 0 || noteIndex >= mts::kNoteCount) return;
+        {
+            std::lock_guard<std::mutex> lock(stateMutex_);
+            auto &n = preset_.scenes[preset_.activeScene].notes[noteIndex];
+            if (n.slide == slide) return;
+            n.slide = slide;
+            BumpGenerationLocked();
+        }
+        ReportParameterToHost(mts_params::kParamSlideBase + noteIndex, slide ? 1.0 : 0.0);
+    }
+
     void SetMasterTune(int deciHz) {
         const int clamped = std::clamp(deciHz, mts::kMasterTuneMinDeciHz, mts::kMasterTuneMaxDeciHz);
         {
@@ -364,6 +397,17 @@ public:
             BumpGenerationLocked();
         }
         ReportParameterToHost(mts_params::kParamMasterTune, mts_params::MasterTuneToNormalized(clamped));
+    }
+
+    void SetSlideTimeMs(int ms) {
+        const int clamped = std::clamp(ms, mts::kSlideTimeMinMs, mts::kSlideTimeMaxMs);
+        {
+            std::lock_guard<std::mutex> lock(stateMutex_);
+            if (preset_.slideTimeMs == clamped) return;
+            preset_.slideTimeMs = clamped;
+            BumpGenerationLocked();
+        }
+        ReportParameterToHost(mts_params::kParamSlideTime, mts_params::SlideTimeToNormalized(clamped));
     }
 
     void SetBypass(bool bypass) {
@@ -396,8 +440,25 @@ public:
         BumpGenerationLocked();
     }
 
-    void GetRuntimeSnapshot(OxoMtsRuntimeSnapshot *out) const {
+    void GetRuntimeSnapshot(OxoMtsRuntimeSnapshot *out) {
         if (out == nullptr) return;
+        // Fallback glide stepper if the DAW has suspended Process() while idle.
+        if (glideActive_.load(std::memory_order_acquire)) {
+            const int64_t nowNs = SteadyNowNs();
+            const int64_t lastAudioNs = lastAudioProcessNs_.load(std::memory_order_acquire);
+            if (nowNs - lastAudioNs > 100'000'000LL) {
+                std::unique_lock<std::mutex> lock(stateMutex_, std::try_to_lock);
+                if (lock.owns_lock() && glide_.IsActive()) {
+                    const int64_t prevNs = lastFallbackTickNs_ > 0 ? lastFallbackTickNs_ : nowNs;
+                    lastFallbackTickNs_ = nowNs;
+                    const double dt = std::clamp(static_cast<double>(nowNs - prevNs) * 1e-9, 0.0, 0.1);
+                    if (dt > 0.0 && glide_.Advance(dt)) {
+                        master_.PushFrequenciesOnly(glide_.Current().freqs);
+                    }
+                    glideActive_.store(glide_.IsActive(), std::memory_order_release);
+                }
+            }
+        }
         out->stateGeneration = stateGeneration_.load(std::memory_order_acquire);
         out->activeScene = activeScene_.load(std::memory_order_acquire);
         out->pendingScene = pendingScene_.load(std::memory_order_acquire);
@@ -515,94 +576,142 @@ public:
         sync(mts_params::kParamBypass, copy.bypass ? 1.0 : 0.0);
         sync(mts_params::kParamMasterTune, mts_params::MasterTuneToNormalized(copy.masterTuneDeciHz));
         sync(mts_params::kParamLaunchGrid, mts_params::LaunchGridToNormalized(copy.launchGridSixteenths));
+        sync(mts_params::kParamSlideTime, mts_params::SlideTimeToNormalized(copy.slideTimeMs));
         const auto &sc = copy.scenes[copy.activeScene];
         for (int pc = 0; pc < mts::kNoteCount; ++pc) {
             sync(mts_params::kParamFineBase + pc, mts_params::FineToNormalized(sc.notes[pc].fine));
             sync(mts_params::kParamCoarseBase + pc, mts_params::CoarseToNormalized(sc.notes[pc].coarse));
             sync(mts_params::kParamOctaveBase + pc, mts_params::OctaveToNormalized(sc.notes[pc].octave));
             sync(mts_params::kParamPlayBase + pc, mts_params::PlayToNormalized(sc.notes[pc].play));
+            sync(mts_params::kParamSlideBase + pc, sc.notes[pc].slide ? 1.0 : 0.0);
         }
     }
 
 private:
-    bool ApplyHostParameterLocked(Steinberg::Vst::ParamID id,
-                                  double norm,
-                                  const mts::HostTransport &transport) {
+    enum class ParamApplyResult {
+        None,
+        SnapChanged,
+        SceneSwitched,
+    };
+
+    static int64_t SteadyNowNs() {
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    ParamApplyResult ApplyHostParameterLocked(Steinberg::Vst::ParamID id,
+                                              double norm,
+                                              const mts::HostTransport &transport) {
         if (id == mts_params::kParamScene) {
             const int sc = mts_params::NormalizedToScene(norm);
-            if (sc == preset_.activeScene && quantizer_.PendingScene() < 0) return false;
+            if (sc == preset_.activeScene && quantizer_.PendingScene() < 0) return ParamApplyResult::None;
             quantizer_.SetActiveImmediate(sc);
             preset_.activeScene = sc;
             UpdateAtomicRuntimeLocked();
-            return true;
+            return ParamApplyResult::SceneSwitched;
         }
         if (id == mts_params::kParamProgramChange) {
             const int sc = mts_params::NormalizedToScene(norm);
             const bool switched = quantizer_.RequestScene(sc, preset_.launchGridSixteenths, transport);
             if (switched) preset_.activeScene = quantizer_.ActiveScene();
             UpdateAtomicRuntimeLocked();
-            return switched;
+            return switched ? ParamApplyResult::SceneSwitched : ParamApplyResult::None;
         }
         if (id == mts_params::kParamBypass) {
             const bool b = norm >= 0.5;
-            if (preset_.bypass == b) return false;
+            if (preset_.bypass == b) return ParamApplyResult::None;
             preset_.bypass = b;
-            return true;
+            return ParamApplyResult::SnapChanged;
         }
         if (id == mts_params::kParamMasterTune) {
             const int d = mts_params::NormalizedToMasterTune(norm);
-            if (preset_.masterTuneDeciHz == d) return false;
+            if (preset_.masterTuneDeciHz == d) return ParamApplyResult::None;
             preset_.masterTuneDeciHz = d;
-            return true;
+            return ParamApplyResult::SnapChanged;
         }
         if (id == mts_params::kParamLaunchGrid) {
             const int g = mts_params::NormalizedToLaunchGrid(norm);
-            if (preset_.launchGridSixteenths == g) return false;
+            if (preset_.launchGridSixteenths == g) return ParamApplyResult::None;
             preset_.launchGridSixteenths = g;
-            return true;
+            return ParamApplyResult::SnapChanged;
+        }
+        if (id == mts_params::kParamSlideTime) {
+            const int ms = mts_params::NormalizedToSlideTime(norm);
+            if (preset_.slideTimeMs == ms) return ParamApplyResult::None;
+            preset_.slideTimeMs = ms;
+            BumpGenerationLocked();
+            return ParamApplyResult::None;
         }
         if (id >= mts_params::kParamFineBase && id < mts_params::kParamFineBase + mts::kNoteCount) {
             const int pc = static_cast<int>(id - mts_params::kParamFineBase);
             const int v = mts_params::NormalizedToFine(norm);
             auto &n = preset_.scenes[preset_.activeScene].notes[pc];
-            if (n.fine == v) return false;
+            if (n.fine == v) return ParamApplyResult::None;
             n.fine = v;
-            return true;
+            return ParamApplyResult::SnapChanged;
         }
         if (id >= mts_params::kParamCoarseBase && id < mts_params::kParamCoarseBase + mts::kNoteCount) {
             const int pc = static_cast<int>(id - mts_params::kParamCoarseBase);
             const int v = mts_params::NormalizedToCoarse(norm);
             auto &n = preset_.scenes[preset_.activeScene].notes[pc];
-            if (n.coarse == v) return false;
+            if (n.coarse == v) return ParamApplyResult::None;
             n.coarse = v;
-            return true;
+            return ParamApplyResult::SnapChanged;
         }
         if (id >= mts_params::kParamOctaveBase && id < mts_params::kParamOctaveBase + mts::kNoteCount) {
             const int pc = static_cast<int>(id - mts_params::kParamOctaveBase);
             const int v = mts_params::NormalizedToOctave(norm);
             auto &n = preset_.scenes[preset_.activeScene].notes[pc];
-            if (n.octave == v) return false;
+            if (n.octave == v) return ParamApplyResult::None;
             n.octave = v;
-            return true;
+            return ParamApplyResult::SnapChanged;
         }
         if (id >= mts_params::kParamPlayBase && id < mts_params::kParamPlayBase + mts::kNoteCount) {
             const int pc = static_cast<int>(id - mts_params::kParamPlayBase);
             const auto v = mts_params::NormalizedToPlay(norm);
             auto &n = preset_.scenes[preset_.activeScene].notes[pc];
-            if (n.play == v) return false;
+            if (n.play == v) return ParamApplyResult::None;
             n.play = v;
-            return true;
+            return ParamApplyResult::SnapChanged;
         }
-        return false;
+        if (id >= mts_params::kParamSlideBase && id < mts_params::kParamSlideBase + mts::kNoteCount) {
+            const int pc = static_cast<int>(id - mts_params::kParamSlideBase);
+            const bool v = norm >= 0.5;
+            auto &n = preset_.scenes[preset_.activeScene].notes[pc];
+            if (n.slide == v) return ParamApplyResult::None;
+            n.slide = v;
+            BumpGenerationLocked();
+            return ParamApplyResult::None;
+        }
+        return ParamApplyResult::None;
     }
 
     void PushActiveTuningLocked() {
         const int idx = std::clamp(preset_.activeScene, 0, mts::kSceneCount - 1);
         const auto solved = mts::Solve(preset_.scenes[idx], preset_.MasterTuneHz(), preset_.bypass);
+        glide_.SnapTo(solved);
+        glideActive_.store(false, std::memory_order_release);
         const std::string scaleName = preset_.bypass
             ? "12-TET (Bypass)"
             : preset_.EffectiveSceneName(idx);
-        master_.PushTuning(solved, scaleName);
+        master_.PushTuning(glide_.Current(), scaleName);
+    }
+
+    void TransitionToSceneLocked(int fromSceneIndex, int toSceneIndex) {
+        const int toIdx = std::clamp(toSceneIndex, 0, mts::kSceneCount - 1);
+        const int fromIdx = std::clamp(fromSceneIndex, 0, mts::kSceneCount - 1);
+        const auto solved = mts::Solve(preset_.scenes[toIdx], preset_.MasterTuneHz(), preset_.bypass);
+        if (preset_.bypass || fromIdx == toIdx || preset_.slideTimeMs <= 0) {
+            glide_.SnapTo(solved);
+        } else {
+            glide_.TransitionTo(preset_.scenes[fromIdx], solved, preset_.slideTimeMs);
+            lastFallbackTickNs_ = SteadyNowNs();
+        }
+        glideActive_.store(glide_.IsActive(), std::memory_order_release);
+        const std::string scaleName = preset_.bypass
+            ? "12-TET (Bypass)"
+            : preset_.EffectiveSceneName(toIdx);
+        master_.PushTuning(glide_.Current(), scaleName);
     }
 
     void UpdateAtomicRuntimeLocked() {
@@ -641,17 +750,20 @@ private:
             sync(mts_params::kParamCoarseBase + pc, mts_params::CoarseToNormalized(sc.notes[pc].coarse));
             sync(mts_params::kParamOctaveBase + pc, mts_params::OctaveToNormalized(sc.notes[pc].octave));
             sync(mts_params::kParamPlayBase + pc, mts_params::PlayToNormalized(sc.notes[pc].play));
+            sync(mts_params::kParamSlideBase + pc, sc.notes[pc].slide ? 1.0 : 0.0);
         }
     }
 
     mutable std::mutex stateMutex_;
     mts::Preset preset_;
     mts::SceneQuantizer quantizer_;
+    mts::TuningGlide glide_;
     mts::MtsMasterBridge master_;
     mts::HostTransport lastTransport_;
     bool hasEditorSize_ = false;
     double lastEditorWidth_ = 0.0;
     double lastEditorHeight_ = 0.0;
+    int64_t lastFallbackTickNs_ = 0;
 
     std::atomic<double> sampleRate_{44100.0};
     std::atomic<uint64_t> stateGeneration_{1};
@@ -660,6 +772,8 @@ private:
     std::atomic<double> launchProgress_{0.0};
     std::atomic<int> midiTriggerAtomic_{0};
     std::atomic<uint32_t> midiPitchClassMask_{0};
+    std::atomic<bool> glideActive_{false};
+    std::atomic<int64_t> lastAudioProcessNs_{0};
     std::array<int, 12> noteCounts_{};
 
     std::mutex callbackMutex_;
@@ -701,8 +815,14 @@ inline OxoMtsVst3Hooks MakeEngineHooks(OxoMtsVst3Engine *engine) {
     h.setNotePlay = [](void *ctx, int32_t pc, int32_t v) {
         static_cast<OxoMtsVst3Engine *>(ctx)->SetNotePlay(pc, v);
     };
+    h.setNoteSlide = [](void *ctx, int32_t pc, int32_t v) {
+        static_cast<OxoMtsVst3Engine *>(ctx)->SetNoteSlide(pc, v != 0);
+    };
     h.setMasterTune = [](void *ctx, int32_t deciHz) {
         static_cast<OxoMtsVst3Engine *>(ctx)->SetMasterTune(deciHz);
+    };
+    h.setSlideTimeMs = [](void *ctx, int32_t ms) {
+        static_cast<OxoMtsVst3Engine *>(ctx)->SetSlideTimeMs(ms);
     };
     h.setBypass = [](void *ctx, int32_t bypass) {
         static_cast<OxoMtsVst3Engine *>(ctx)->SetBypass(bypass != 0);
